@@ -1,0 +1,8 @@
+import { useState } from 'react';
+import { api } from '../../api/client';
+
+export function ImageUpload({ label, kind, initialPath = '', onUploaded }: { label: string; kind: 'image' | 'resume'; initialPath?: string; onUploaded: (path: string | null) => void }): React.JSX.Element {
+  const [path, setPath] = useState(initialPath); const [error, setError] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const upload = async (file: File): Promise<void> => { setError(null); setBusy(true); const form = new FormData(); form.set('kind', kind); form.set('file', file); try { const response = await api.post<{ path: string }>('/admin/upload', form); setPath(response.path); onUploaded(response.path); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Upload failed'); } finally { setBusy(false); } };
+  return <div className="image-upload"><label>{label}<input type="file" accept={kind === 'image' ? 'image/png,image/jpeg,image/webp' : 'application/pdf'} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} /></label><small>{kind === 'image' ? 'PNG, JPEG or WebP' : 'PDF'} · maximum 5 MB</small>{busy && <span>Uploading…</span>}{error && <span role="alert">{error}</span>}{path && <div className="upload-preview">{kind === 'image' ? <img src={path} alt={`${label} preview`} /> : <a href={path} target="_blank" rel="noopener noreferrer">Current PDF</a>}<button type="button" onClick={() => { setPath(''); onUploaded(null); }}>Remove</button></div>}<input type="hidden" name={kind === 'image' ? 'photo_path' : 'resume_path'} value={path} /></div>;
+}
