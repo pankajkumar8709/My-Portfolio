@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import hmac
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -8,7 +9,7 @@ from xml.sax.saxutils import escape as xml_escape
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 
@@ -18,13 +19,14 @@ from app.api.admin_integrations import router as admin_integrations_router
 from app.api.admin_messages import router as admin_messages_router
 from app.api.admin_misc import router as admin_misc_router
 from app.api.admin_uploads import router as admin_uploads_router
+from app.api.internal import router as internal_router
 from app.api.public import router as public_router
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.models import Profile, Project
 from app.services.seo import absolute, inject_head, meta_for_path, render_head
 from app.services.sync_schedule import sync_loop
-from app.services.uploads import upload_path
+from app.services.uploads import content_type_for, read_upload
 
 
 @asynccontextmanager
@@ -56,6 +58,7 @@ app.include_router(admin_integrations_router)
 app.include_router(admin_uploads_router)
 app.include_router(admin_messages_router)
 app.include_router(admin_misc_router)
+app.include_router(internal_router)
 
 
 # Only same-origin scripts run, with no eval. Inline styles are allowed because React and framer-motion set
@@ -76,10 +79,21 @@ CONTENT_SECURITY_POLICY = (
 )
 
 
+# Render's health checker and the scheduled sync job call the API directly, not through Vercel.
+# The sync endpoint has its own secret (CRON_SECRET).
+ORIGIN_CHECK_EXEMPT = frozenset({"/api/health", "/api/internal/sync"})
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next: object) -> Response:
-    response = await cast(object, call_next)(request)  # type: ignore[operator]
     settings = get_settings()
+    if settings.origin_secret and request.url.path not in ORIGIN_CHECK_EXEMPT:
+        # Behind Vercel: only requests the proxy forwarded carry the secret. Direct hits on the
+        # backend URL are refused, so the proxy's client-IP header can be trusted for rate limits.
+        supplied = request.headers.get("x-origin-secret", "")
+        if not hmac.compare_digest(supplied.encode(), settings.origin_secret.encode()):
+            return JSONResponse({"detail": "Forbidden"}, status_code=403)
+    response = await cast(object, call_next)(request)  # type: ignore[operator]
     if request.url.path.startswith("/api/admin/"):
         response.headers["Cache-Control"] = "private, no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -99,10 +113,15 @@ async def security_headers(request: Request, call_next: object) -> Response:
 
 
 @app.get("/uploads/{filename}")
-def serve_upload(filename: str) -> FileResponse:
-    path = upload_path(filename)
-    return FileResponse(path, filename=path.name, content_disposition_type="inline")
-
+def serve_upload(filename: str) -> Response:
+    """Serve an uploaded file (local development). In production Vercel serves /uploads from Supabase directly."""
+    data = read_upload(filename)
+    # Uploads get random UUID names, so a day of browser/CDN caching is safe. Only regenerated project
+    # covers (cover-<slug>.png) reuse a name; after regenerating, the old image may show for up to a day.
+    return Response(data, media_type=content_type_for(filename), headers={
+        "Cache-Control": "public, max-age=86400",
+        "Content-Disposition": f'inline; filename="{filename}"',
+    })
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 

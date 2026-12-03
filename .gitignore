@@ -30,7 +30,6 @@ Thumbs.db
 .cloud-attachments/
 backend/data/*.bak*
 
-# Deployment secrets and backup archives
-deploy/.env.production
+# Backup archives (contain all content)
 **/backups/
 *.tar.gz

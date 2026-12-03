@@ -1,3 +1,4 @@
+import logging
 from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
@@ -7,7 +8,9 @@ from fastapi import HTTPException, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 
-from app.core.config import get_settings
+from app.services.storage import StorageError, check_name, get_storage
+
+logger = logging.getLogger(__name__)
 
 MAX_BYTES = 5 * 1024 * 1024
 IMAGE_TYPES = {"PNG": ".png", "JPEG": ".jpg", "WEBP": ".webp"}
@@ -96,12 +99,17 @@ def media_to_webp(content: bytes) -> bytes:
     image.save(output, format="WEBP", quality=88)
     return output.getvalue()
 
+CONTENT_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".pdf": "application/pdf"}
+
+
+def content_type_for(name: str) -> str:
+    return CONTENT_TYPES.get(Path(name).suffix.lower(), "application/octet-stream")
+
+
 async def save_upload(file: UploadFile, kind: str) -> str:
     content = await file.read(MAX_BYTES + 1)
     if len(content) > MAX_BYTES:
         raise HTTPException(status_code=413, detail="File must be no larger than 5 MB")
-    directory = get_settings().upload_path
-    directory.mkdir(parents=True, exist_ok=True)
     if kind == "resume":
         if not content.startswith(PDF_MAGIC):
             raise HTTPException(status_code=400, detail="Resume must be a valid PDF")
@@ -115,16 +123,23 @@ async def save_upload(file: UploadFile, kind: str) -> str:
     else:
         raise HTTPException(status_code=400, detail="Kind must be image, media or resume")
     name = f"{uuid4()}{extension}"
-    path = directory / name
-    path.write_bytes(content)
+    try:
+        await run_in_threadpool(get_storage().save, name, content, content_type_for(name))
+    except StorageError:
+        logger.exception("Upload could not be stored")
+        raise HTTPException(status_code=502, detail="The file could not be stored. Please try again.") from None
     return f"/uploads/{name}"
 
 
-def upload_path(filename: str) -> Path:
-    if Path(filename).name != filename:
+def read_upload(filename: str) -> bytes:
+    """Return an uploaded file's bytes, or raise 404 for unknown or unsafe names."""
+    try:
+        data = get_storage().read(check_name(filename))
+    except ValueError:
+        data = None
+    except StorageError:
+        logger.exception("Upload could not be read")
+        raise HTTPException(status_code=502, detail="File temporarily unavailable") from None
+    if data is None:
         raise HTTPException(status_code=404, detail="File not found")
-    path = get_settings().upload_path / filename
-    if not path.is_file():
-        raise HTTPException(status_code=404, detail="File not found")
-    return path
-
+    return data

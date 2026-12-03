@@ -1,86 +1,81 @@
-"""Back up or restore the database and uploaded files as one .tar.gz archive.
+"""Back up or restore all content (database rows and uploaded files) as one .tar.gz archive.
 
-    python -m app.backup create [--output PATH]   # safe while the app is running
-    python -m app.backup restore PATH --yes       # stop the app first; replaces current data
+    python -m app.backup create [--output PATH]
+    python -m app.backup restore PATH --yes
 
-The database is copied with SQLite's online backup API, so the snapshot is consistent even while
-the site is serving requests. Database rows reference files in the uploads folder, so both are
-always saved and restored together.
+Works with SQLite and Postgres and with local or Supabase file storage, using the DATABASE_URL and
+SUPABASE_* settings of the environment it runs in. The archive contains `data.json` (every table),
+`meta.json` (schema revision, row counts) and `files/` (every stored upload).
+
+Restoring replaces all content. The target database must be on the same schema revision as the backup
+(run `alembic upgrade head` first).
 """
 import argparse
-import shutil
-import sqlite3
+import json
 import sys
 import tarfile
 import tempfile
-from contextlib import closing
 from datetime import UTC, datetime
+from io import BytesIO
 from pathlib import Path
 
-from app.core.config import get_settings
+from app.core.db import engine
+from app.datatransfer import alembic_revision, from_json, read_rows, row_counts, to_json, write_rows
+from app.services.storage import LocalStorage, Storage, get_storage
+from app.services.uploads import content_type_for
 
-DB_NAME = "portfolio.db"
-UPLOADS_NAME = "uploads"
-
-
-def database_file() -> Path:
-    url = get_settings().database_url
-    if not url.startswith("sqlite:///"):
-        raise SystemExit("Backups support SQLite databases only.")
-    return Path(url.removeprefix("sqlite:///"))
+FORMAT = 2
 
 
 def default_output() -> Path:
-    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-    return database_file().parent / "backups" / f"portfolio-{stamp}.tar.gz"
+    return Path("backups") / f"portfolio-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}.tar.gz"
 
 
-def create(output: Path) -> Path:
-    source = database_file()
-    if not source.is_file():
-        raise SystemExit(f"Database not found: {source}")
-    uploads = get_settings().upload_path
+def _add_bytes(archive: tarfile.TarFile, name: str, data: bytes) -> None:
+    info = tarfile.TarInfo(name)
+    info.size = len(data)
+    info.mtime = int(datetime.now(UTC).timestamp())
+    archive.addfile(info, BytesIO(data))
+
+
+def create(output: Path, storage: Storage | None = None) -> Path:
+    storage = storage or get_storage()
+    rows = to_json(read_rows(engine))
+    names = storage.list_names()
+    meta = {"format": FORMAT, "revision": alembic_revision(engine), "created_at": datetime.now(UTC).isoformat(),
+            "rows": {name: len(items) for name, items in rows.items()}, "files": len(names)}
     output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as scratch:
-        snapshot = Path(scratch) / DB_NAME
-        with closing(sqlite3.connect(source)) as live, closing(sqlite3.connect(snapshot)) as copy:
-            live.backup(copy)
-        with tarfile.open(output, "w:gz") as archive:
-            archive.add(snapshot, arcname=DB_NAME)
-            if uploads.is_dir():
-                archive.add(uploads, arcname=UPLOADS_NAME,
-                            filter=lambda info: None if info.name.endswith(".gitkeep") else info)
+    with tarfile.open(output, "w:gz") as archive:
+        _add_bytes(archive, "meta.json", json.dumps(meta, indent=2).encode())
+        _add_bytes(archive, "data.json", json.dumps(rows, ensure_ascii=False).encode())
+        for name in names:
+            data = storage.read(name)
+            if data is not None:
+                _add_bytes(archive, f"files/{name}", data)
     return output
 
 
-def restore(archive_path: Path) -> None:
-    target_db = database_file()
-    uploads = get_settings().upload_path
+def restore(archive_path: Path, storage: Storage | None = None) -> dict[str, int]:
+    storage = storage or get_storage()
     with tempfile.TemporaryDirectory() as scratch, tarfile.open(archive_path, "r:gz") as archive:
-        names = archive.getnames()
-        if DB_NAME not in names:
-            raise SystemExit(f"{archive_path} is not a portfolio backup (no {DB_NAME}).")
         # The "data" filter refuses absolute paths, links outside the folder and special files.
         archive.extractall(scratch, filter="data")
-        extracted = Path(scratch)
-        with closing(sqlite3.connect(extracted / DB_NAME)) as check:
-            if check.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
-                raise SystemExit("The database in this backup failed SQLite's integrity check.")
-
-        target_db.parent.mkdir(parents=True, exist_ok=True)
-        for suffix in ("-wal", "-shm"):
-            Path(f"{target_db}{suffix}").unlink(missing_ok=True)
-        shutil.copyfile(extracted / DB_NAME, target_db)
-
-        restored_uploads = extracted / UPLOADS_NAME
-        uploads.mkdir(parents=True, exist_ok=True)
-        for item in uploads.iterdir():
-            if item.is_file() and item.name != ".gitkeep":
-                item.unlink()
-        if restored_uploads.is_dir():
-            for item in restored_uploads.iterdir():
-                if item.is_file():
-                    shutil.copyfile(item, uploads / item.name)
+        folder = Path(scratch)
+        if not (folder / "data.json").is_file() or not (folder / "meta.json").is_file():
+            raise SystemExit(f"{archive_path} is not a portfolio backup (format {FORMAT}).")
+        meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+        current = alembic_revision(engine)
+        if meta.get("revision") != current:
+            raise SystemExit(f"Schema mismatch: backup is at {meta.get('revision')}, database is at {current}. "
+                             "Run `alembic upgrade head` (or restore into a matching version).")
+        rows = from_json(json.loads((folder / "data.json").read_text(encoding="utf-8")))
+        written = write_rows(engine, rows, replace=True)
+        files = LocalStorage(folder / "files")
+        for name in files.list_names():
+            data = files.read(name)
+            if data is not None:
+                storage.save(name, data, content_type_for(name))
+    return written
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -88,19 +83,20 @@ def main(argv: list[str] | None = None) -> None:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     make = commands.add_parser("create", help="write a backup archive")
-    make.add_argument("--output", type=Path, help="archive path (default: <database folder>/backups/...)")
-    load = commands.add_parser("restore", help="replace the database and uploads with an archive")
+    make.add_argument("--output", type=Path, help="archive path (default: backups/portfolio-<time>.tar.gz)")
+    load = commands.add_parser("restore", help="replace all content with an archive")
     load.add_argument("archive", type=Path)
-    load.add_argument("--yes", action="store_true", help="confirm that current data will be replaced")
+    load.add_argument("--yes", action="store_true", help="confirm that current content will be replaced")
     args = parser.parse_args(argv)
 
     if args.command == "create":
-        print(create(args.output or default_output()))
+        path = create(args.output or default_output())
+        print(f"{path}  ({sum(row_counts(engine).values())} rows)")
     else:
         if not args.yes:
-            sys.exit("Restoring replaces the current database and uploads. Stop the app, then re-run with --yes.")
-        restore(args.archive)
-        print(f"Restored {args.archive}. Run `alembic upgrade head` (the container does this on start).")
+            sys.exit("Restoring replaces all current content. Re-run with --yes to confirm.")
+        written = restore(args.archive)
+        print(f"Restored {sum(written.values())} rows from {args.archive}.")
 
 
 if __name__ == "__main__":

@@ -121,6 +121,8 @@ def test_unknown_api_paths_return_json_404(client: TestClient) -> None:
 PRODUCTION = {
     "app_env": "production", "jwt_secret": "x" * 48, "admin_password": "a-long-admin-password",
     "cookie_secure": True, "site_url": "https://example.com",
+    "database_url": "postgresql://user:pass@aws-0-ap-south-1.pooler.supabase.com:5432/postgres",
+    "supabase_url": "https://abc.supabase.co", "supabase_service_role_key": "service-key",
 }
 
 
@@ -134,6 +136,10 @@ def test_valid_production_settings_load() -> None:
     ({"cookie_secure": False}, "COOKIE_SECURE"),
     ({"site_url": "http://example.com"}, "SITE_URL"),
     ({"site_url": ""}, "SITE_URL"),
+    ({"database_url": "sqlite:///./data/portfolio.db"}, "DATABASE_URL"),
+    ({"supabase_url": "", "supabase_service_role_key": ""}, "SUPABASE_URL"),
+    ({"supabase_service_role_key": ""}, "SUPABASE_URL"),
+    ({"cron_secret": "short"}, "CRON_SECRET"),
 ])
 def test_unsafe_production_settings_are_refused(change: dict[str, object], message: str) -> None:
     with pytest.raises(ValidationError, match=message):
@@ -149,3 +155,54 @@ def test_rate_limit_buckets_are_pruned(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ratelimit, "_calls", ratelimit._SWEEP_EVERY - 1)
     ratelimit.is_limited("fresh", limit=1, window=timedelta(minutes=1))
     assert "stale:1.2.3.4" not in ratelimit._WINDOWS
+
+
+SECRET = "s" * 40
+
+
+def test_origin_secret_blocks_requests_that_skip_the_proxy(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "origin_secret", SECRET)
+    assert client.get("/api/profile").status_code == 403
+    assert client.get("/api/profile", headers={"x-origin-secret": "wrong"}).status_code == 403
+    assert client.post("/api/admin/login", json=GOOD).status_code == 403
+    assert client.get("/api/stats", headers={"x-origin-secret": SECRET}).status_code == 200
+    # Render's health checker calls the service directly, without the secret.
+    assert client.get("/api/health").status_code == 200
+
+
+def test_client_ip_header_separates_visitors_behind_the_proxy(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "origin_secret", SECRET)
+    monkeypatch.setattr(get_settings(), "client_ip_header", "x-real-ip")
+    first = {"x-origin-secret": SECRET, "x-real-ip": "198.51.100.1"}
+    second = {"x-origin-secret": SECRET, "x-real-ip": "198.51.100.2"}
+    for _ in range(5):
+        client.post("/api/admin/login", json=BAD, headers=first)
+    assert client.post("/api/admin/login", json=GOOD, headers=first).status_code == 429
+    assert client.post("/api/admin/login", json=GOOD, headers=second).status_code == 200
+
+
+@pytest.mark.parametrize("change", [
+    {"client_ip_header": "x-real-ip"},
+    {"client_ip_header": "x-real-ip", "origin_secret": "short"},
+    {"origin_secret": "short"},
+])
+def test_client_ip_header_needs_a_strong_origin_secret(change: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, **{**PRODUCTION, **change})
+
+
+def test_uploads_are_cacheable(client: TestClient, tmp_path: object, monkeypatch: pytest.MonkeyPatch) -> None:
+    from pathlib import Path
+
+    from app.core.config import get_settings
+
+    folder = Path(str(tmp_path))
+    (folder / "picture.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    monkeypatch.setattr(get_settings(), "upload_dir", str(folder))
+    response = client.get("/uploads/picture.png")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "public, max-age=86400"

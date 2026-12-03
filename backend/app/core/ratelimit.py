@@ -1,7 +1,7 @@
 """In-memory sliding-window rate limits.
 
-State lives in this process, so it resets on restart and is not shared between workers.
-The Docker image runs a single worker for this reason.
+State lives in this process, so it resets on restart (and whenever Render's free instance sleeps)
+and is not shared between workers. The app runs a single worker for this reason.
 """
 from collections import defaultdict, deque
 from datetime import UTC, datetime, timedelta
@@ -20,8 +20,18 @@ _calls = 0
 
 
 def client_ip(request: Request) -> str:
-    """Return the caller address, honouring X-Forwarded-For only for configured trusted proxies."""
-    proxies = get_settings().trusted_proxy_count
+    """Return the caller address.
+
+    With CLIENT_IP_HEADER (e.g. Vercel's x-real-ip) that header is used; the origin-secret check in
+    main.py guarantees such requests came through the proxy. Otherwise X-Forwarded-For is honoured
+    only for TRUSTED_PROXY_COUNT trusted proxies.
+    """
+    settings = get_settings()
+    if settings.client_ip_header:
+        value = request.headers.get(settings.client_ip_header, "").split(",")[0].strip()
+        if value:
+            return value
+    proxies = settings.trusted_proxy_count
     forwarded = request.headers.get("x-forwarded-for", "")
     if proxies > 0 and forwarded:
         hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]

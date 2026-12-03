@@ -1,6 +1,7 @@
-import smtplib
-from typing import Any, ClassVar, Self
+import json
+from typing import Any
 
+import httpx
 import pytest
 from starlette.requests import Request
 
@@ -36,56 +37,49 @@ def test_client_ip_falls_back_when_header_too_short(monkeypatch: pytest.MonkeyPa
     assert ratelimit.client_ip(make_request({"X-Forwarded-For": "1.2.3.4"})) == "10.0.0.1"
 
 
-class FakeSMTP:
-    sent: ClassVar[list[Any]] = []
-
-    def __init__(self, host: str, port: int, timeout: int) -> None:
-        self.host = host
-
-    def __enter__(self) -> Self:
-        return self
-
-    def __exit__(self, *args: object) -> None:
-        return None
-
-    def starttls(self) -> None:
-        return None
-
-    def login(self, user: str, password: str) -> None:
-        return None
-
-    def send_message(self, message: Any) -> None:
-        FakeSMTP.sent.append(message)
+def resend_transport(sent: list[httpx.Request], status: int = 200) -> httpx.MockTransport:
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(status, json={"id": "email-1"} if status < 400 else {"message": "bad"})
+    return httpx.MockTransport(handler)
 
 
-def test_contact_email_skipped_without_smtp_host(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_contact_email_skipped_without_resend_key(monkeypatch: pytest.MonkeyPatch) -> None:
     patch_settings(monkeypatch, notify)
-    FakeSMTP.sent.clear()
-    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
-    notify.send_contact_email("me@example.com", "Ann", "ann@example.com", "Hello there friend")
-    assert FakeSMTP.sent == []
+    sent: list[httpx.Request] = []
+    notify.send_contact_email("me@example.com", "Ann", "ann@example.com", "Hello there friend", transport=resend_transport(sent))
+    assert sent == []
 
 
-def test_contact_email_sent_and_strips_header_newlines(monkeypatch: pytest.MonkeyPatch) -> None:
-    patch_settings(monkeypatch, notify, smtp_host="smtp.example.com", smtp_user="u", smtp_password="p")
-    FakeSMTP.sent.clear()
-    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
-    notify.send_contact_email("me@example.com", "Ann\nBcc: evil@example.com", "ann@example.com", "Hello there friend")
-    message = FakeSMTP.sent[0]
-    assert message["To"] == "me@example.com"
-    assert "\n" not in message["Subject"]
-    assert message["Bcc"] is None
+def test_contact_email_goes_to_resend_and_strips_newlines(monkeypatch: pytest.MonkeyPatch) -> None:
+    patch_settings(monkeypatch, notify, resend_api_key="re_test", resend_from="Portfolio <onboarding@resend.dev>")
+    sent: list[httpx.Request] = []
+    notify.send_contact_email("me@example.com", "Ann\nBcc: evil@example.com", "ann@example.com\nX: y", "Hello\nthere",
+                              transport=resend_transport(sent))
+    request = sent[0]
+    assert str(request.url) == "https://api.resend.com/emails"
+    assert request.headers["authorization"] == "Bearer re_test"
+    body = json.loads(request.content)
+    assert body["to"] == ["me@example.com"]
+    assert body["from"] == "Portfolio <onboarding@resend.dev>"
+    assert "\n" not in body["subject"] and "\n" not in body["reply_to"]
+    assert "bcc" not in body
+    assert body["text"].endswith("Hello\nthere")  # the message body keeps its line breaks
 
 
-def test_contact_email_failure_does_not_raise(monkeypatch: pytest.MonkeyPatch) -> None:
-    patch_settings(monkeypatch, notify, smtp_host="smtp.example.com")
+@pytest.mark.parametrize("status", [401, 422, 500])
+def test_contact_email_rejection_does_not_raise(monkeypatch: pytest.MonkeyPatch, status: int) -> None:
+    patch_settings(monkeypatch, notify, resend_api_key="re_test")
+    notify.send_contact_email("me@example.com", "Ann", "ann@example.com", "Hello there friend", transport=resend_transport([], status))
 
-    def boom(*args: object, **kwargs: object) -> None:
-        raise OSError("down")
 
-    monkeypatch.setattr(smtplib, "SMTP", boom)
-    notify.send_contact_email("me@example.com", "Ann", "ann@example.com", "Hello there friend")
+def test_contact_email_network_failure_does_not_raise(monkeypatch: pytest.MonkeyPatch) -> None:
+    patch_settings(monkeypatch, notify, resend_api_key="re_test")
 
+    def boom(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("down", request=request)
+
+    notify.send_contact_email("me@example.com", "Ann", "ann@example.com", "Hello there friend", transport=httpx.MockTransport(boom))
 
 def make_profile() -> Profile:
     return Profile(

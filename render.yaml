@@ -1,0 +1,79 @@
+# Render Blueprint for the API (FastAPI) on the FREE plan.
+#   Database: Supabase Postgres   Files: Supabase Storage   Email: Resend   Frontend: Vercel
+#
+# Render Dashboard > New > Blueprint > pick this repository. Values marked `sync: false` are asked for
+# during setup; enter them there and never commit them. See README "Deployment" for where each comes from.
+services:
+  - type: web
+    name: portfolio-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: sh render-start.sh
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.7
+      - key: APP_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: GITHUB_SYNC_HOURS
+        value: "6"
+      # Vercel sends the visitor IP in x-real-ip; trusted only because ORIGIN_SECRET is enforced.
+      - key: CLIENT_IP_HEADER
+        value: x-real-ip
+      - key: JWT_SECRET
+        generateValue: true
+
+      # --- Supabase (Project Settings) ---
+      # Connect > Session pooler URI (port 5432, IPv4), with your database password filled in.
+      - key: DATABASE_URL
+        sync: false
+      # Project Settings > API > Project URL, e.g. https://abcdefgh.supabase.co
+      - key: SUPABASE_URL
+        sync: false
+      # Project Settings > API Keys > service_role (secret). Server-side only.
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_BUCKET
+        value: uploads
+
+      # --- Vercel ---
+      # The public site address, e.g. https://your-site.vercel.app (no trailing slash).
+      - key: SITE_URL
+        sync: false
+      # Same value as ORIGIN_SECRET in the Vercel project (at least 32 characters).
+      - key: ORIGIN_SECRET
+        sync: false
+
+      # --- Scheduled sync (GitHub Actions secret CRON_SECRET, same value) ---
+      - key: CRON_SECRET
+        sync: false
+
+      # --- Admin ---
+      - key: ADMIN_USERNAME
+        value: admin
+      # At least 12 characters. Only used when the database has no admin yet.
+      - key: ADMIN_PASSWORD
+        sync: false
+
+      # --- Activity ---
+      - key: GITHUB_USERNAME
+        value: pankajkumar8709
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: LEETCODE_USERNAME
+        value: pankaj8709
+
+      # --- Email (Resend) ---
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM
+        value: Portfolio <onboarding@resend.dev>
+      # Where contact messages are sent. Without a verified domain this must be your Resend account email.
+      - key: NOTIFY_EMAIL
+        sync: false
