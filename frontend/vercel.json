@@ -3,7 +3,7 @@
   "routes": [
     {
       "src": "/api/(.*)",
-      "dest": "https://portfolio-api.onrender.com/api/$1",
+      "dest": "https://my-portfolio-api-l9gp.onrender.com/api/$1",
       "transforms": [
         {
           "type": "request.headers",
@@ -20,7 +20,7 @@
     },
     {
       "src": "/(sitemap\\.xml|robots\\.txt)",
-      "dest": "https://portfolio-api.onrender.com/$1",
+      "dest": "https://my-portfolio-api-l9gp.onrender.com/$1",
       "transforms": [
         {
           "type": "request.headers",
