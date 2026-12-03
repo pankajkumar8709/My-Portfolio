@@ -10,6 +10,7 @@ from app.models import (
     Achievement,
     Certification,
     Education,
+    Experience,
     Profile,
     Project,
     Skill,
@@ -20,14 +21,16 @@ from app.schemas.admin import (
     CategoryInput,
     CertificationInput,
     EducationInput,
+    ExperienceInput,
     ProfileUpdate,
     ProjectInput,
+    SectionVisibilityInput,
     SkillInput,
 )
 from app.services.slugs import unique_project_slug
 
 router = APIRouter(prefix="/api/admin")
-ModelT = TypeVar("ModelT", SkillCategory, Skill, Project, Achievement, Certification, Education)
+ModelT = TypeVar("ModelT", SkillCategory, Skill, Project, Achievement, Certification, Education, Experience)
 PayloadT = TypeVar("PayloadT", bound=BaseModel)
 
 
@@ -96,6 +99,17 @@ def update_profile(payload: ProfileUpdate, _: int = Depends(require_admin), sess
     return serialize(profile)
 
 
+@router.put("/sections/experience", dependencies=[Depends(require_csrf)])
+def set_experience_visibility(payload: SectionVisibilityInput, _: int = Depends(require_admin), session: Session = Depends(get_db)) -> dict[str, bool]:
+    """Show or hide the whole Experience section on the public site."""
+    profile = session.get(Profile, 1)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Set up the profile first")
+    profile.show_experience = payload.visible
+    session.commit()
+    return {"visible": profile.show_experience}
+
+
 category_routes = APIRouter(prefix="/skill-categories")
 
 
@@ -135,3 +149,4 @@ router.include_router(resource_router("projects", Project, ProjectInput))
 router.include_router(resource_router("achievements", Achievement, AchievementInput))
 router.include_router(resource_router("certifications", Certification, CertificationInput))
 router.include_router(resource_router("education", Education, EducationInput))
+router.include_router(resource_router("experience", Experience, ExperienceInput))

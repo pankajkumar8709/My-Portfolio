@@ -1,0 +1,42 @@
+# Keep secrets, local data and build output out of the image. The image must only contain source code;
+# content and uploads live on the /data volume, settings come from environment variables.
+
+# Secrets and environment files
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.production.example
+
+# Local database, backups and uploads (production data lives on the /data volume)
+backend/data
+backend/uploads
+**/backups
+*.db
+*.db-*
+*.tar.gz
+
+# Dependencies and build output (rebuilt inside the image)
+**/node_modules
+frontend/dist
+frontend/tsconfig.tsbuildinfo
+backend/.venv
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+
+# Repository and editor files
+.git
+.gitignore
+.gitattributes
+.cloud-attachments
+.vscode
+.idea
+.kiro
+**/.DS_Store
+**/Thumbs.db
+
+# Not needed at runtime
+backend/tests
+docker-compose.yml
+deploy/Caddyfile

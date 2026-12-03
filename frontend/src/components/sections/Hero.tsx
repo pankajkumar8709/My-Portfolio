@@ -6,12 +6,16 @@ import { HeroVisual } from '../three/HeroVisual';
 import { TerminalWidget } from '../terminal/TerminalWidget';
 
 export function Hero(): React.JSX.Element {
-  const { data: profile } = useProfile();
-  const { data: projects = [] } = useProjects();
+  const profileQuery = useProfile();
+  const projectsQuery = useProjects();
+  const profile = profileQuery.data;
+  const projects = projectsQuery.data ?? [];
+  const terminalReady = profileQuery.isSuccess && !projectsQuery.isPending;
   const reduced = useReducedMotionSafe();
 
   return (
     <section id="home" className="hero">
+      {profile && <h1 className="sr-only">{profile.full_name}, {profile.headline}</h1>}
       <div className="container hero-grid">
 
         {/* ── left: terminal ── */}
@@ -29,7 +33,7 @@ export function Hero(): React.JSX.Element {
             </div>
           )}
 
-          <TerminalWidget profile={profile} projects={projects} />
+          <TerminalWidget profile={profile} projects={projects} ready={terminalReady} />
 
           {/* action buttons */}
           <div style={{ display: 'flex', gap: '10px', marginTop: '20px', flexWrap: 'wrap' }}>

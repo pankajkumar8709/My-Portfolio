@@ -25,3 +25,12 @@ frontend/dist/
 Thumbs.db
 .vscode/
 .idea/
+
+# Tooling attachments
+.cloud-attachments/
+backend/data/*.bak*
+
+# Deployment secrets and backup archives
+deploy/.env.production
+**/backups/
+*.tar.gz

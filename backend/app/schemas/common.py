@@ -1,5 +1,5 @@
 import re
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -23,6 +23,7 @@ class ProfileOut(ORMModel):
     photo_path: str | None
     resume_path: str | None
     open_to_work: bool
+    show_experience: bool
     meta_title: str
     meta_description: str
 
@@ -112,22 +113,57 @@ class StatsOut(BaseModel):
     projects_count: int
     achievements_count: int
     certifications_count: int
-    current_streak: int
-    longest_streak: int
-    total_active_days: int
 
 
 class HeatmapDay(BaseModel):
     date: date
     count: int
     level: int
+    future: bool = False
 
 
-class HeatmapOut(BaseModel):
+class ActivityOut(BaseModel):
+    source: str
+    username: str
+    synced: bool
+    last_synced_at: datetime | None
+    year: int | None
+    years: list[int]
+    start: date
+    end: date
     items: list[HeatmapDay]
     current_streak: int
     longest_streak: int
     total_active_days: int
+    total_count: int
+    stats: dict[str, object]
+
+
+class IntegrationOut(BaseModel):
+    source: str
+    username: str
+    configured: bool
+    active_days: int
+    ok: bool | None
+    message: str | None
+    last_attempt_at: datetime | None
+    last_success_at: datetime | None
+    stats: dict[str, object]
+
+class ExperienceOut(ORMModel):
+    id: int
+    role: str
+    company: str
+    company_url: str | None
+    employment_type: str
+    location: str | None
+    start_date: date
+    end_date: date | None
+    is_current: bool
+    summary: str | None
+    highlights: list[str]
+    tech_stack: list[str]
+    logo_path: str | None
 
 
 class ContactIn(BaseModel):
@@ -153,13 +189,6 @@ class LoginOut(BaseModel):
     username: str
 
 
-class ActivityIn(BaseModel):
-    date: date
-    category: Literal["coding", "dsa", "learning"]
-    count: int = Field(ge=1)
-    note: str | None = None
-
-
 class ReorderIn(BaseModel):
     ids: list[int]
 
@@ -171,10 +200,6 @@ class PasswordChangeIn(BaseModel):
 
 class UploadOut(BaseModel):
     path: str
-
-
-class GitHubSyncOut(BaseModel):
-    days_updated: int
 
 
 class MessageOut(ORMModel):

@@ -1,6 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { isPlaceholder, realText } from '../lib/placeholder';
+import { isPdf } from '../lib/media';
+import { FileText } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { useProject, useProjects } from '../api/hooks';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -107,7 +110,7 @@ export function ProjectDetail(): React.JSX.Element {
                     ['Challenges & what I learned',  item.challenges],
                     ['Results',                      item.results],
                   ] as [string, string | null][]).map(([heading, content]) =>
-                    content ? (
+                    realText(content) ? (
                       <section className="detail-section" key={heading}>
                         <h2>{heading}</h2>
                         {heading === 'How it works'
@@ -118,11 +121,11 @@ export function ProjectDetail(): React.JSX.Element {
                     ) : null,
                   )}
 
-                  {item.features.length > 0 && (
+                  {item.features.filter((f) => !isPlaceholder(f)).length > 0 && (
                     <section className="detail-section">
                       <h2>Key features</h2>
                       <ul>
-                        {item.features.map((f) => <li key={f}>{f}</li>)}
+                        {item.features.filter((f) => !isPlaceholder(f)).map((f) => <li key={f}>{f}</li>)}
                       </ul>
                     </section>
                   )}
@@ -132,13 +135,27 @@ export function ProjectDetail(): React.JSX.Element {
                       <h2>Screenshots</h2>
                       <div className="screenshot-grid">
                         {item.screenshots.map((src) => (
-                          <button
-                            key={src}
-                            onClick={() => setImage(src)}
-                            aria-label="Open screenshot"
-                          >
-                            <img src={src} alt={`${item.title} screenshot`} />
-                          </button>
+                          isPdf(src) ? (
+                            <a
+                              key={src}
+                              className="screenshot-file"
+                              href={src}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label="Open PDF in a new tab"
+                            >
+                              <FileText size={28} />
+                              <span>PDF</span>
+                            </a>
+                          ) : (
+                            <button
+                              key={src}
+                              onClick={() => setImage(src)}
+                              aria-label="Open screenshot"
+                            >
+                              <img src={src} alt={`${item.title} screenshot`} />
+                            </button>
+                          )
                         ))}
                       </div>
                     </section>

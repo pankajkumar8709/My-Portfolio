@@ -4,6 +4,18 @@ export class ApiError extends Error {
   constructor(message: string, public readonly status: number) { super(message); this.name = 'ApiError'; }
 }
 
+/** FastAPI sends a string for most errors and a list of field errors for validation (422) failures. */
+function describeError(detail: unknown): string | null {
+  if (typeof detail === 'string') return detail;
+  if (!Array.isArray(detail)) return null;
+  const messages = detail.map((item: { msg?: unknown; loc?: unknown }) => {
+    const message = typeof item.msg === 'string' ? item.msg.replace(/^Value error, /, '') : 'Invalid value';
+    const field = Array.isArray(item.loc) ? item.loc.filter((part) => part !== 'body').join('.') : '';
+    return field ? `${field.replace(/_/g, ' ')}: ${message}` : message;
+  });
+  return messages.join('; ') || null;
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json');
@@ -11,7 +23,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path.startsWith('/api/') ? path : `/api${path}`, { ...init, headers, credentials: 'same-origin' });
   if (!response.ok) {
     let detail = 'Request failed';
-    try { const body = await response.json() as ApiDetail; detail = body.detail; } catch { /* Keep generic error for non-JSON responses. */ }
+    try { detail = describeError((await response.json() as ApiDetail).detail) ?? detail; } catch { /* Keep generic error for non-JSON responses. */ }
     throw new ApiError(detail, response.status);
   }
   return await response.json() as T;

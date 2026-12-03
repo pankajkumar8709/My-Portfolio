@@ -5,6 +5,15 @@ import { useProjects } from '../../api/hooks';
 import { SectionState } from '../ui/SectionState';
 import { TiltCard } from '../ui/TiltCard';
 import type { Project } from '../../api/types';
+import { SectionLabel } from '../../lib/sections';
+
+const MINOR_WORDS = new Set(['a', 'an', 'and', 'by', 'for', 'from', 'in', 'of', 'on', 'the', 'to', 'using', 'with']);
+
+/** "Legal Assistant using RAG" -> "LAR"; skips small words and ignores punctuation and numbers. */
+function coverInitials(title: string): string {
+  const words = title.replace(/[^\p{L}\s-]/gu, ' ').split(/[\s-]+/).filter((w) => w && !MINOR_WORDS.has(w.toLowerCase()));
+  return words.slice(0, 3).map((w) => w[0].toUpperCase()).join('') || title.slice(0, 2).toUpperCase();
+}
 
 function StatusLabel({ status }: { status: Project['status'] }): React.JSX.Element {
   return status === 'completed'
@@ -13,7 +22,7 @@ function StatusLabel({ status }: { status: Project['status'] }): React.JSX.Eleme
 }
 
 function FeaturedCard({ project, flip }: { project: Project; flip: boolean }): React.JSX.Element {
-  const initials = project.title.split(/\s+/).map((w) => w[0]).slice(0, 3).join('');
+  const initials = coverInitials(project.title);
 
   return (
     <TiltCard className={`project-card-featured${flip ? ' flip' : ''}`}>
@@ -21,7 +30,7 @@ function FeaturedCard({ project, flip }: { project: Project; flip: boolean }): R
       <div className="project-cover">
         {project.cover_image
           ? <img src={project.cover_image} alt={`${project.title} cover`} />
-          : <div className="project-cover-fallback">{initials}</div>
+          : <div className="project-cover-fallback" aria-hidden="true">{initials}</div>
         }
       </div>
 
@@ -62,14 +71,14 @@ function FeaturedCard({ project, flip }: { project: Project; flip: boolean }): R
 }
 
 function GridCard({ project }: { project: Project }): React.JSX.Element {
-  const initials = project.title.split(/\s+/).map((w) => w[0]).slice(0, 3).join('');
+  const initials = coverInitials(project.title);
 
   return (
     <TiltCard className="project-card-grid">
       <div className="project-cover">
         {project.cover_image
           ? <img src={project.cover_image} alt={`${project.title} cover`} />
-          : <div className="project-cover-fallback">{initials}</div>
+          : <div className="project-cover-fallback" aria-hidden="true">{initials}</div>
         }
       </div>
 
@@ -122,7 +131,7 @@ export function Projects(): React.JSX.Element {
   return (
     <section id="projects" className="section">
       <div className="container">
-        <div className="section-label">// 04 &nbsp;projects</div>
+        <SectionLabel id="projects" />
         <h2 style={{ marginBottom: '8px' }}>Things I have built</h2>
         <div className="projects-header-line" style={{ marginBottom: '32px' }}>
           git log --oneline projects/

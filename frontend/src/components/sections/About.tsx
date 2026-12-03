@@ -1,15 +1,27 @@
 import ReactMarkdown from 'react-markdown';
-import { useEducation, useProfile } from '../../api/hooks';
+import { useEducation, useProfile, useProjects } from '../../api/hooks';
+import type { Project } from '../../api/types';
 import { SectionState } from '../ui/SectionState';
+import { SectionLabel } from '../../lib/sections';
+
+/** The four technologies used most across featured projects (or all projects if none are featured). */
+function topStack(projects: Project[]): string[] {
+  const pool = projects.some((p) => p.is_featured) ? projects.filter((p) => p.is_featured) : projects;
+  const counts = new Map<string, number>();
+  pool.forEach((p) => p.tech_stack.forEach((tag) => counts.set(tag, (counts.get(tag) ?? 0) + 1)));
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([tag]) => tag);
+}
 
 export function About(): React.JSX.Element {
   const profile   = useProfile();
   const education = useEducation();
+  const projects  = useProjects();
+  const focus     = topStack(projects.data ?? []);
 
   return (
     <section id="about" className="section">
       <div className="container">
-        <div className="section-label">// 02 &nbsp;about</div>
+        <SectionLabel id="about" />
         <h2 style={{ marginBottom: '40px' }}>Who I am</h2>
 
         <SectionState query={profile} skeletons={1}>
@@ -92,20 +104,20 @@ export function About(): React.JSX.Element {
                             <span className="cb-str">"{person.location}"</span>
                             <span className="cb-punct">,</span>
                           </span>
-                          <span className="cb-line">
+                          {focus.length > 0 && (<span className="cb-line">
                             <span className="cb-indent" />
                             <span className="cb-key">focus</span>
                             <span className="cb-eq">   = </span>
-                            <span className="cb-punct">["</span>
-                            <span className="cb-str">LLMs</span>
-                            <span className="cb-punct">", "</span>
-                            <span className="cb-str">RAG Systems</span>
-                            <span className="cb-punct">", "</span>
-                            <span className="cb-str">FastAPI</span>
-                            <span className="cb-punct">", "</span>
-                            <span className="cb-str">MLOps</span>
-                            <span className="cb-punct">"],</span>
-                          </span>
+                            <span className="cb-punct">[</span>
+                            {focus.map((item, index) => (
+                              <span key={item}>
+                                <span className="cb-punct">"</span>
+                                <span className="cb-str">{item}</span>
+                                <span className="cb-punct">{index < focus.length - 1 ? '", ' : '"'}</span>
+                              </span>
+                            ))}
+                            <span className="cb-punct">],</span>
+                          </span>)}
                           <span className="cb-line">
                             <span className="cb-indent" />
                             <span className="cb-key">open_to_work</span>

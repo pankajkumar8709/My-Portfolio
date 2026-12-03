@@ -4,11 +4,12 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useProfile } from '../../api/hooks';
 import { api } from '../../api/client';
+import { SectionLabel } from '../../lib/sections';
 
 const schema = z.object({
-  name:    z.string().min(2).max(80),
-  email:   z.string().email(),
-  message: z.string().min(10).max(2000),
+  name:    z.string().trim().min(2, 'Please enter your name').max(80, 'Name must be 80 characters or fewer'),
+  email:   z.email('Please enter a valid email address'),
+  message: z.string().trim().min(10, 'Message must be at least 10 characters').max(2000, 'Message must be 2000 characters or fewer'),
   website: z.string(),
 });
 
@@ -37,7 +38,7 @@ export function Contact(): React.JSX.Element {
   return (
     <section id="contact" className="section">
       <div className="container">
-        <div className="section-label">// 06 &nbsp;contact</div>
+        <SectionLabel id="contact" />
         <h2 style={{ marginBottom: '40px' }}>Let's work together</h2>
 
         <div className="contact-grid">
@@ -46,7 +47,7 @@ export function Contact(): React.JSX.Element {
           <div className="contact-info">
             <p style={{ fontSize: '0.95rem', marginBottom: '10px' }}>
               Have a project in mind or an opportunity?<br />
-              Send a message — I'll get back within 24h.
+              Send a message and I'll get back to you soon.
             </p>
 
             <div className="contact-links-list">

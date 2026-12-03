@@ -21,5 +21,7 @@ class Profile(TimestampMixin, Base):
     photo_path: Mapped[str | None] = mapped_column(String(500))
     resume_path: Mapped[str | None] = mapped_column(String(500))
     open_to_work: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Off until there is real experience to show. Controlled from Admin > Experience.
+    show_experience: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     meta_title: Mapped[str] = mapped_column(String(200), nullable=False)
     meta_description: Mapped[str] = mapped_column(String(500), nullable=False)

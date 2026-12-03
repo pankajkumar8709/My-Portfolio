@@ -8,4 +8,5 @@ PyJWT>=2.10,<3.0
 bcrypt>=4.2,<5.0
 python-multipart>=0.0.20,<1.0
 httpx>=0.28,<1.0
-Pillow>=11.0,<13.0
+Pillow>=13.0,<14.0
+pypdfium2>=4.30,<6.0

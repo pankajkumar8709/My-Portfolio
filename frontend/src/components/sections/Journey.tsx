@@ -1,15 +1,20 @@
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, FileText } from 'lucide-react';
+import { useState } from 'react';
+import { MediaModal, type MediaItem } from '../ui/MediaModal';
+import { realText } from '../../lib/placeholder';
 import { useCertifications, useEducation } from '../../api/hooks';
 import { SectionState } from '../ui/SectionState';
+import { SectionLabel } from '../../lib/sections';
 
 export function Journey(): React.JSX.Element {
   const education      = useEducation();
   const certifications = useCertifications();
+  const [viewing, setViewing] = useState<MediaItem | null>(null);
 
   return (
     <section id="education" className="section">
       <div className="container">
-        <div className="section-label">// 05 &nbsp;journey</div>
+        <SectionLabel id="education" />
         <h2 style={{ marginBottom: '40px' }}>Learning along the way</h2>
 
         <div className="journey-grid">
@@ -59,7 +64,7 @@ export function Journey(): React.JSX.Element {
                         <span className="cert-check">✓</span>
                         <div className="cert-info">
                           <div className="cert-title">{item.title}</div>
-                          {item.issuer && (
+                          {realText(item.issuer) && (
                             <div className="cert-issuer">{item.issuer}</div>
                           )}
                           {item.issue_date && (
@@ -68,16 +73,30 @@ export function Journey(): React.JSX.Element {
                             </time>
                           )}
                         </div>
-                        {item.credential_url && (
-                          <a
-                            className="cert-link"
-                            href={item.credential_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={`View credential: ${item.title}`}
-                          >
-                            <ExternalLink size={12} /> view
-                          </a>
+                        {(item.credential_url || item.image_path) && (
+                          <div className="cert-links">
+                            {item.image_path && (
+                              <button
+                                type="button"
+                                className="cert-link"
+                                onClick={() => setViewing({ src: item.image_path as string, title: item.title })}
+                                aria-label={`View certificate: ${item.title}`}
+                              >
+                                <FileText size={12} /> certificate
+                              </button>
+                            )}
+                            {item.credential_url && (
+                              <a
+                                className="cert-link"
+                                href={item.credential_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`View credential: ${item.title}`}
+                              >
+                                <ExternalLink size={12} /> view
+                              </a>
+                            )}
+                          </div>
                         )}
                       </article>
                     ))}
@@ -88,6 +107,7 @@ export function Journey(): React.JSX.Element {
           </div>
         </div>
       </div>
+      <MediaModal item={viewing} onClose={() => setViewing(null)} />
     </section>
   );
 }

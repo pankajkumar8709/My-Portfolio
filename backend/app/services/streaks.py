@@ -22,9 +22,18 @@ def calculate_streaks(active_dates: set[date], today: date) -> tuple[int, int, i
     return current, longest, len(dates)
 
 
-def build_heatmap(counts: dict[date, int], today: date) -> list[dict[str, date | int]]:
-    start = today - timedelta(days=364)
-    return [{"date": day, "count": count, "level": 0 if count == 0 else 1 if count == 1 else 2 if count <= 3 else 3 if count <= 6 else 4}
-            for offset in range(365)
-            for day in [start + timedelta(days=offset)]
-            for count in [sum(value for entry_date, value in counts.items() if entry_date == day)]]
+def heat_level(count: int, peak: int) -> int:
+    """0 for no activity, otherwise 1-4 by quarter of the busiest day in the range (like GitHub)."""
+    if count <= 0 or peak <= 0:
+        return 0
+    return min(4, max(1, -(-count * 4 // peak)))
+
+
+def build_heatmap(counts: dict[date, int], start: date, end: date, today: date) -> list[dict[str, date | int | bool]]:
+    """One entry per day from start to end. Days after today are flagged so the grid keeps a full-year shape."""
+    days = [start + timedelta(days=offset) for offset in range((end - start).days + 1)]
+    peak = max((counts.get(day, 0) for day in days if day <= today), default=0)
+    return [
+        {"date": day, "count": counts.get(day, 0), "level": heat_level(counts.get(day, 0), peak), "future": day > today}
+        for day in days
+    ]

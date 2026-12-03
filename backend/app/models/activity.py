@@ -1,6 +1,6 @@
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, Date, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, CheckConstraint, Date, DateTime, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -28,3 +28,16 @@ class ContactMessage(TimestampMixin, Base):
     message: Mapped[str] = mapped_column(Text, nullable=False)
     is_read: Mapped[bool] = mapped_column(default=False, nullable=False)
     ip_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+
+class IntegrationState(TimestampMixin, Base):
+    """Result of the last sync for an external activity source (github or leetcode)."""
+
+    __tablename__ = "integration_state"
+
+    source: Mapped[str] = mapped_column(String(20), primary_key=True)
+    username: Mapped[str] = mapped_column(String(100), default="", nullable=False)
+    last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ok: Mapped[bool | None] = mapped_column(Boolean)
+    message: Mapped[str | None] = mapped_column(String(500))
+    stats: Mapped[dict[str, object]] = mapped_column(JSON, default=dict, nullable=False)

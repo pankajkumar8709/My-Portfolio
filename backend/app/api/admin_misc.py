@@ -11,10 +11,10 @@ from app.api.deps import require_admin, require_csrf
 from app.core.db import get_db
 from app.models import (
     Achievement,
-    ActivityLog,
     Certification,
     ContactMessage,
     Education,
+    Experience,
     Profile,
     Project,
     Skill,
@@ -23,7 +23,7 @@ from app.models import (
 from app.schemas.common import ReorderIn
 
 router = APIRouter(prefix="/api/admin")
-ResourceModel = TypeVar("ResourceModel", Project, Skill, SkillCategory, Achievement, Certification, Education)
+ResourceModel = TypeVar("ResourceModel", Project, Skill, SkillCategory, Achievement, Certification, Education, Experience)
 
 
 def serialize(row: object) -> dict[str, object]:
@@ -69,10 +69,16 @@ def admin_education(_: int = Depends(require_admin), session: Session = Depends(
     return [serialize(row) for row in session.scalars(select(Education).order_by(Education.sort_order)).all()]
 
 
+@router.get("/experience")
+def admin_experience(_: int = Depends(require_admin), session: Session = Depends(get_db)) -> list[dict[str, object]]:
+    return [serialize(row) for row in session.scalars(select(Experience).order_by(Experience.sort_order)).all()]
+
+
 @router.put("/{resource}/reorder", dependencies=[Depends(require_csrf)])
 def reorder_resource(resource: str, payload: ReorderIn, _: int = Depends(require_admin), session: Session = Depends(get_db)) -> dict[str, str]:
     mapping: dict[str, type[ResourceModel]] = {"projects": Project, "skills": Skill, "skill-categories": SkillCategory,
-                                                "achievements": Achievement, "certifications": Certification, "education": Education}
+                                                "achievements": Achievement, "certifications": Certification, "education": Education,
+                                                "experience": Experience}
     model = mapping.get(resource)
     if model is None:
         raise HTTPException(status_code=404, detail="Resource not found")
@@ -96,7 +102,7 @@ def list_messages(_: int = Depends(require_admin), session: Session = Depends(ge
 
 @router.get("/export")
 def export_backup(_: int = Depends(require_admin), session: Session = Depends(get_db)) -> Response:
-    models = [Profile, SkillCategory, Skill, Project, Achievement, Certification, Education, ActivityLog]
+    models = [Profile, SkillCategory, Skill, Project, Achievement, Certification, Education, Experience]
     backup: dict[str, list[dict[str, object]]] = {}
     for model in models:
         backup[model.__tablename__] = [{column.name: value.isoformat() if isinstance(value, (date, datetime)) else value

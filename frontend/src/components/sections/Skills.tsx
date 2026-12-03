@@ -3,11 +3,12 @@ import { useRef } from 'react';
 import { useSkills } from '../../api/hooks';
 import { SkillIcon } from '../../lib/iconMap';
 import { SectionState } from '../ui/SectionState';
+import { SectionLabel } from '../../lib/sections';
 
 function SkillBar({ level }: { level: number | null }): React.JSX.Element {
   const ref    = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, amount: 0.5 });
-  const pct    = level != null ? (level / 5) * 100 : 60;
+  const pct    = level != null ? (level / 5) * 100 : 0;
 
   return (
     <div className="skill-bar-track" ref={ref}>
@@ -30,7 +31,7 @@ export function Skills(): React.JSX.Element {
   return (
     <section id="skills" className="section">
       <div className="container">
-        <div className="section-label">// 03 &nbsp;skills</div>
+        <SectionLabel id="skills" />
         <h2 style={{ marginBottom: '14px' }}>Tools I work with</h2>
         <p style={{ marginBottom: '36px', fontFamily: 'JetBrains Mono Variable, monospace', fontSize: '0.8rem' }}>
           $ ls -la skills/
@@ -59,11 +60,11 @@ export function Skills(): React.JSX.Element {
                               <SkillIcon iconKey={skill.icon_key} label={skill.name} />
                             </div>
                             <span className="skill-name">{skill.name}</span>
-                            <SkillBar level={skill.level} />
                             {skill.level != null && (
-                              <span className="skill-level-text">
-                                {skill.level}/5
-                              </span>
+                              <>
+                                <SkillBar level={skill.level} />
+                                <span className="skill-level-text">{skill.level}/5</span>
+                              </>
                             )}
                           </div>
                         ))}

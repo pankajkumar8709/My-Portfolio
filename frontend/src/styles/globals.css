@@ -11,8 +11,8 @@
   --border:      rgba(255, 255, 255, 0.07);
   --border-lit:  rgba(245, 158, 11, 0.35);
   --text:        #e4e4e7;
-  --muted:       #71717a;
-  --muted-2:     #52525b;
+  --muted:       #9a9aa3;
+  --muted-2:     #82828c;
   --accent:      #f59e0b;
   --accent-dim:  rgba(245, 158, 11, 0.12);
   --accent-glow: rgba(245, 158, 11, 0.25);
@@ -782,17 +782,12 @@ select:focus-visible {
 .heat-legend {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   font: 0.7rem 'JetBrains Mono Variable', monospace;
   color: var(--muted-2);
 }
 
-.heat-legend i {
-  display: block;
-  width: 11px;
-  height: 11px;
-  border-radius: 2px;
-}
+.heat-legend svg { display: block }
 
 .heatmap-scroll {
   overflow-x: auto;
@@ -801,21 +796,15 @@ select:focus-visible {
 
 .heatmap-svg {
   display: block;
-  width: max(100%, 795px);
-  min-width: 795px;
-  height: 94px;
+  width: 100%;
+  min-width: 640px;
+  height: auto;
 }
 
 .heatmap-svg text {
   fill: var(--muted-2);
   font: 9px 'JetBrains Mono Variable', monospace;
 }
-
-.heatmap-svg rect {
-  stroke: rgba(255,255,255,0.03);
-  stroke-width: 0.5;
-}
-
 /* achievements log */
 .achievements-log {
   margin-top: 20px;
@@ -885,6 +874,35 @@ select:focus-visible {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* certificate image or PDF tile at the top of an achievement card */
+.ach-proof {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0;
+  cursor: zoom-in;
+  aspect-ratio: 16/9;
+  margin-bottom: 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-2);
+  transition: border-color 0.2s;
+}
+
+.ach-proof:hover { border-color: var(--border-lit); }
+.ach-proof img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+
+.ach-proof-pdf {
+  flex-direction: column;
+  gap: 6px;
+  color: var(--accent);
+  font: 0.75rem 'JetBrains Mono Variable', monospace;
+}
+
+.achievement-card .ach-link { align-self: flex-start; margin-top: 4px; display: inline-flex; align-items: center; gap: 5px; }
 
 
 /* ─── 8. ABOUT ───────────────────────────────────────────────── */
@@ -1411,6 +1429,9 @@ select:focus-visible {
 }
 
 .cert-link:hover { background: var(--accent-dim); }
+button.cert-link { background: transparent; cursor: pointer; }
+.cert-links { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.cert-links .cert-link { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 
 
 /* ─── 12. CONTACT ────────────────────────────────────────────── */
@@ -1653,6 +1674,23 @@ select:focus-visible {
 
 .screenshot-grid button:hover { border-color: var(--border-lit); }
 
+.screenshot-file {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  aspect-ratio: 16/10;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--accent);
+  font: 0.75rem 'JetBrains Mono Variable', monospace;
+  transition: border-color 0.2s;
+}
+
+.screenshot-file:hover { border-color: var(--border-lit); }
+
 .screenshot-grid img {
   width: 100%;
   aspect-ratio: 16/10;
@@ -1689,6 +1727,85 @@ select:focus-visible {
   object-fit: contain;
   border-radius: 8px;
 }
+
+/* popup for certificates and the resume */
+.media-modal {
+  position: fixed;
+  z-index: 95;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.88);
+}
+
+.media-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(960px, 100%);
+  max-height: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border-lit);
+  border-radius: 10px;
+  box-shadow: 0 0 40px var(--accent-dim);
+  overflow: hidden;
+}
+
+.media-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.media-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 0.78rem 'JetBrains Mono Variable', monospace;
+  color: var(--muted);
+}
+
+.media-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-lit);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  font: 0.72rem 'JetBrains Mono Variable', monospace;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.media-action:hover { background: var(--accent-dim); }
+
+.media-body { flex: 1; min-height: 0; overflow: auto; background: var(--bg); }
+.media-body img { display: block; width: 100%; height: auto; }
+.media-pdf { display: grid; gap: 8px; }
+.media-pdf canvas { display: block; width: 100%; height: auto; background: #fff; }
+
+/* fit mode: the whole image (or each PDF page) fits on screen without scrolling.
+   Available height = viewport - modal padding (2 x 24px) - header bar (48px). */
+.media-modal { --media-fit-height: calc(100vh - 100px); }
+@supports (height: 100dvh) { .media-modal { --media-fit-height: calc(100dvh - 100px); } }
+.media-body.is-fit img,
+.media-body.is-fit .media-pdf canvas {
+  width: auto;
+  max-width: 100%;
+  max-height: var(--media-fit-height);
+  margin: 0 auto;
+}
+.media-body.is-fit.can-zoom img { cursor: zoom-in; }
+.media-body.is-zoomed img { cursor: zoom-out; }
+.media-note { margin: 0; padding: 24px; font: 0.8rem 'JetBrains Mono Variable', monospace; color: var(--muted); }
+.media-note a { color: var(--accent); }
 
 
 /* ─── 15. 404 PAGE ───────────────────────────────────────────── */
@@ -1923,3 +2040,145 @@ select:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---- admin consistency pass ---- */
+.admin-content .glass-card:hover { border-color: var(--border); box-shadow: none }
+.admin-content { max-width: 1200px }
+.admin-page-heading { flex-wrap: wrap }
+.admin-page-heading h1 { margin: 0 }
+.admin-page-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center }
+.admin-form-actions { display: flex; gap: 10px; padding-top: 4px }
+.admin-sidebar > .button { text-decoration: none }
+.admin-streaks, .admin-quick-actions { margin-bottom: 0 }
+.settings-backup { max-width: 760px }
+.admin-state { padding: 14px 16px; margin: 0 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font: 0.82rem 'JetBrains Mono Variable', monospace; color: var(--muted) }
+.admin-state-error { border-color: rgba(239, 68, 68, 0.4); color: var(--red) }
+.admin-content [role=alert]:not(.admin-state):not(.toast) { color: var(--red); font-size: 0.82rem }
+.admin-content button:focus-visible, .admin-content a:focus-visible, .admin-content input:focus-visible, .admin-content select:focus-visible, .admin-content textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.admin-table td button:disabled, .activity-row button:disabled { opacity: 0.5; cursor: not-allowed }
+.admin-page-heading + .admin-form, .admin-page-heading + .activity-form { margin-top: 0 }
+.admin-message-list .message-controls .button { min-height: 32px }
+
+.image-upload { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--border); border-radius: 8px; background: var(--surface-2) }
+.image-upload input[type=file] { padding: 6px; background: var(--surface) }
+.image-upload small { color: var(--muted); font-size: 0.72rem }
+.upload-preview { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+.upload-preview img { width: 96px; height: 64px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border) }
+.upload-preview a { color: var(--accent); font-size: 0.82rem }
+.upload-preview button { padding: 4px 10px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--muted); font-size: 0.78rem; cursor: pointer }
+.upload-preview button:hover { border-color: var(--red); color: var(--red) }
+
+.tag-input { display: grid; gap: 6px }
+.tag-input-chips { display: flex; flex-wrap: wrap; gap: 6px }
+.markdown-field { display: grid; gap: 12px }
+.markdown-preview { padding: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2) }
+
+.toast-stack { position: fixed; right: 20px; bottom: 20px; z-index: 100; display: grid; gap: 8px; width: min(380px, calc(100vw - 40px)) }
+.toast { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); font: 0.82rem 'JetBrains Mono Variable', monospace; color: var(--text); animation: toast-in 0.18s ease-out }
+.toast-success { border-color: rgba(16, 185, 129, 0.5) }
+.toast-success::before { content: '✓'; color: var(--green) }
+.toast-error { border-color: rgba(239, 68, 68, 0.5) }
+.toast-error::before { content: '!'; color: var(--red); font-weight: 700 }
+.toast span { flex: 1; overflow-wrap: anywhere }
+.toast button { border: 0; background: none; color: var(--muted); font-size: 1.1rem; line-height: 1; cursor: pointer }
+.toast button:hover { color: var(--text) }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none } }
+/* ---- GitHub and LeetCode activity ---- */
+.activity-github { --heat-1: #0e4429; --heat-2: #006d32; --heat-3: #26a641; --heat-4: #39d353 }
+.activity-leetcode { --heat-1: #5c2b06; --heat-2: #92400e; --heat-3: #d97706; --heat-4: #fbbf24 }
+.heatmap-panel + .heatmap-panel { margin-top: 20px }
+.activity-panel { padding: 22px 24px 18px }
+
+.activity-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 18px }
+.activity-head h3 { font: 500 0.9rem 'JetBrains Mono Variable', monospace; color: var(--text); margin: 0 }
+.activity-head p { margin: 4px 0 0; font-size: 0.8rem; color: var(--muted) }
+.activity-head a { color: var(--heat-4) }
+
+.year-pills { display: flex; flex-wrap: wrap; gap: 6px }
+.year-pill { padding: 4px 11px; border: 1px solid var(--border); border-radius: 99px; background: transparent; color: var(--muted); font: 0.72rem 'JetBrains Mono Variable', monospace; cursor: pointer; transition: border-color 0.15s, color 0.15s, background 0.15s }
+.year-pill:hover { color: var(--text); border-color: var(--border-lit) }
+.year-pill:focus-visible { outline: 2px solid var(--heat-4); outline-offset: 2px }
+.year-pill[aria-pressed="true"] { background: var(--heat-4); border-color: var(--heat-4); color: #09090b; font-weight: 700 }
+
+.activity-chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; margin-bottom: 18px }
+.activity-chip { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2) }
+.activity-chip strong { font: 700 1.1rem 'Space Grotesk Variable', sans-serif; color: var(--heat-4); line-height: 1.1 }
+.activity-chip span { font: 0.66rem 'JetBrains Mono Variable', monospace; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em }
+
+.heat-cell { stroke: rgba(255, 255, 255, 0.04); stroke-width: 1; transition: opacity 0.2s }
+.heat-l0 { fill: rgba(255, 255, 255, 0.06) }
+.heat-l1 { fill: var(--heat-1) }
+.heat-l2 { fill: var(--heat-2) }
+.heat-l3 { fill: var(--heat-3) }
+.heat-l4 { fill: var(--heat-4) }
+.heat-future { fill: rgba(255, 255, 255, 0.02); stroke: none }
+.heatmap-svg .heat-cell[tabindex] { cursor: pointer; outline: none }
+.heatmap-svg .heat-cell.is-active, .heatmap-svg .heat-cell:focus-visible { stroke: var(--text); stroke-width: 1.2 }
+.activity-panel.is-loading .heat-cell { opacity: 0.45 }
+
+.activity-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; font: 0.75rem 'JetBrains Mono Variable', monospace; color: var(--muted) }
+.activity-note { margin: 8px 0 0; font: 0.72rem 'JetBrains Mono Variable', monospace; color: var(--muted-2) }
+
+@media (max-width: 640px) {
+  .activity-panel { padding: 18px 16px 14px }
+  .activity-chips { grid-template-columns: repeat(2, 1fr) }
+}
+.integration-list { display: grid; gap: 16px; margin-top: 16px; max-width: 760px }
+.integration-card { padding: 20px; display: grid; gap: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px }
+.integration-card header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start }
+.integration-card h2 { font: 600 1.05rem 'Space Grotesk Variable', sans-serif; margin: 0 }
+.integration-card p { font-size: 0.85rem; margin: 0 }
+.integration-card .button { justify-self: start }
+.integration-facts { display: flex; flex-wrap: wrap; gap: 20px; margin: 0 }
+.integration-facts dt { font: 0.7rem 'JetBrains Mono Variable', monospace; color: var(--muted); text-transform: uppercase }
+.integration-facts dd { margin: 2px 0 0; font-size: 0.85rem }
+.integration-badge { padding: 3px 10px; border-radius: 99px; font: 0.72rem 'JetBrains Mono Variable', monospace; border: 1px solid var(--border); color: var(--muted) }
+.integration-badge.ok { color: var(--green); border-color: rgba(16, 185, 129, 0.5) }
+.integration-badge.bad { color: var(--red); border-color: rgba(239, 68, 68, 0.5) }
+.integration-error { color: var(--red); overflow-wrap: anywhere }
+/* ---- experience ---- */
+.exp-timeline { list-style: none; margin: 0; padding: 0 0 0 22px; position: relative; display: grid; gap: 16px; max-width: 880px }
+.exp-timeline::before { content: ""; position: absolute; left: 5px; top: 8px; bottom: 8px; width: 1px; background: var(--border-lit) }
+.exp-entry { position: relative }
+.exp-dot { position: absolute; left: -22px; top: 22px; width: 11px; height: 11px; border-radius: 50%; background: var(--surface); border: 2px solid var(--border-lit) }
+.exp-entry.is-current .exp-dot { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 4px var(--accent-dim) }
+.exp-card { padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; transition: border-color 0.2s }
+.exp-card:hover { border-color: var(--border-lit) }
+.exp-head { display: flex; align-items: flex-start; gap: 12px }
+.exp-logo { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); background: var(--surface-2) }
+.exp-title { flex: 1; min-width: 0 }
+.exp-title h3 { margin: 0; font: 600 1rem 'Space Grotesk Variable', sans-serif; color: var(--text) }
+.exp-company { margin-top: 2px; font-size: 0.85rem; color: var(--muted) }
+.exp-company a { color: var(--accent); display: inline-flex; align-items: center; gap: 4px }
+.exp-type { flex-shrink: 0; padding: 2px 8px; border: 1px solid var(--border-lit); border-radius: 4px; background: var(--accent-dim); color: var(--accent); font: 0.7rem 'JetBrains Mono Variable', monospace; white-space: nowrap }
+.exp-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font: 0.75rem 'JetBrains Mono Variable', monospace; color: var(--muted) }
+.exp-now { color: var(--green) }
+.exp-summary { margin: 12px 0 0; font-size: 0.9rem; color: var(--muted) }
+.exp-highlights { list-style: disc; margin: 10px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 0.88rem; color: var(--muted) }
+.exp-highlights li::marker { color: var(--accent) }
+.exp-stack { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px }
+@media (max-width: 640px) {
+  .exp-head { flex-wrap: wrap }
+  .exp-type { order: 3 }
+}
+
+.section-switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; margin-bottom: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px }
+.section-switch strong { display: block; font-size: 0.95rem; color: var(--text) }
+.section-switch p { margin: 4px 0 0; font-size: 0.82rem; color: var(--muted) }
+.section-switch .switch-state { font: 600 0.75rem 'JetBrains Mono Variable', monospace }
+.section-switch.is-on { border-color: rgba(16, 185, 129, 0.45) }
+.section-switch.is-on .switch-state { color: var(--green) }
+.section-switch.is-off .switch-state { color: var(--muted) }
+
+/* visually hidden but read by search engines and screen readers */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0 }
+.skip-link { position: fixed; left: 12px; top: -60px; z-index: 200; padding: 8px 14px; border-radius: 6px; background: var(--accent); color: #09090b; font: 600 0.85rem 'JetBrains Mono Variable', monospace; transition: top 0.15s }
+.skip-link:focus { top: 12px }
+.terminal-input-row { min-width: 0 }
+.terminal-input { min-width: 0; flex: 1 1 0; width: 100% }
+/* project case studies: restore list markers removed by the global reset */
+.detail-section ul, .detail-section ol { padding-left: 22px; display: grid; gap: 6px }
+.detail-section ul { list-style: disc }
+.detail-section ol { list-style: decimal }
+.detail-section li::marker { color: var(--accent) }

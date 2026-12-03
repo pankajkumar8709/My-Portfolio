@@ -13,9 +13,9 @@ class Base(DeclarativeBase):
 
 settings = get_settings()
 connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
-if settings.database_url.startswith("sqlite:///./"):
-    database_file = Path(settings.database_url.removeprefix("sqlite:///./"))
-    database_file.parent.mkdir(parents=True, exist_ok=True)
+if settings.database_url.startswith("sqlite:///") and ":memory:" not in settings.database_url:
+    # Relative (sqlite:///./data/x.db) and absolute (sqlite:////data/x.db) paths both need their folder.
+    Path(settings.database_url.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
 engine = create_engine(settings.database_url, connect_args=connect_args)
 if settings.database_url.startswith("sqlite"):
     @event.listens_for(engine, "connect")
@@ -23,6 +23,8 @@ if settings.database_url.startswith("sqlite"):
         cursor = connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.execute("PRAGMA journal_mode=WAL")
+        # Wait up to 5 s for a lock (e.g. a background sync writing) instead of failing at once.
+        cursor.execute("PRAGMA busy_timeout=5000")
         cursor.close()
 
 

@@ -21,71 +21,63 @@ function errorLine(text: string): TermLine {
   return { kind: 'error', content: text };
 }
 
-/* ── command responses ── */
+/* command responses: everything comes from the profile and projects, nothing is invented */
 function buildResponses(profile: Profile | undefined, projects: Project[]): Record<string, TermLine[]> {
-  const name     = profile?.full_name ?? 'Pankaj Kumar Mahto';
-  const role     = profile?.headline ?? 'AI & Backend Engineer';
-  const location = profile?.location ?? '';
   const featured = projects.filter((p) => p.is_featured).slice(0, 4);
+  const titles = profile?.typed_titles.filter(Boolean) ?? [];
 
   return {
     whoami: [
-      outputLine(`  ${name}`),
-      outputLine(`  ${role}`),
-      outputLine(`  ${location}`),
-      blankLine(),
-      outputLine('  focus   →  LLMs · RAG Systems · FastAPI · MLOps'),
-      outputLine('  stack   →  Python · PyTorch · LangChain · PostgreSQL'),
+      outputLine(`  ${profile?.full_name ?? ''}`),
+      outputLine(`  ${profile?.headline ?? ''}`),
+      ...(profile?.location ? [outputLine(`  ${profile.location}`)] : []),
+      ...(titles.length ? [blankLine(), outputLine(`  focus     ${titles.join(' · ')}`)] : []),
     ],
     'ls projects/': featured.length
-      ? [
-          outputLine('  total ' + featured.length),
-          ...featured.map((p) => outputLine(`  drwxr-xr-x  ${p.slug}/`)),
-        ]
+      ? [outputLine('  total ' + featured.length), ...featured.map((p) => outputLine(`  drwxr-xr-x  ${p.slug}/`))]
       : [outputLine('  (no featured projects yet)')],
-    'cat status.txt': [
-      outputLine('  ● open_to_work = True'),
-      outputLine('  ● available    = True'),
-      outputLine('  ● response_time ≈ 24h'),
-    ],
-    'git log --oneline': [
-      outputLine('  a1f2c3d  feat: production RAG pipeline'),
-      outputLine('  b4e5f6a  feat: LLM API gateway with rate limiting'),
-      outputLine('  c7d8e9b  fix: async FastAPI endpoint optimization'),
-      outputLine('  d1e2f3c  feat: MLOps CI/CD pipeline'),
-    ],
+    'cat status.txt': [statusLine(profile)],
     help: [
       outputLine('  available commands:'),
       blankLine(),
-      outputLine('  whoami           —  identity'),
-      outputLine('  ls projects/     —  featured work'),
-      outputLine('  cat status.txt   —  availability'),
-      outputLine('  git log --oneline —  recent commits'),
-      outputLine('  clear            —  reset terminal'),
+      outputLine('  whoami           -  identity'),
+      outputLine('  ls projects/     -  featured work'),
+      outputLine('  cat status.txt   -  availability'),
+      outputLine('  clear            -  reset terminal'),
     ],
     clear: [],
   };
 }
 
-/* ── boot sequence lines (typed automatically) ── */
-const BOOT: Array<{ delay: number; line: TermLine }> = [
-  { delay: 300,  line: promptLine('whoami') },
-  { delay: 900,  line: outputLine('  Pankaj Kumar Mahto') },
-  { delay: 1050, line: outputLine('  AI & Backend Engineer') },
-  { delay: 1200, line: blankLine() },
-  { delay: 1400, line: promptLine('cat status.txt') },
-  { delay: 1900, line: outputLine('  ● open_to_work = True') },
-  { delay: 2100, line: blankLine() },
-  { delay: 2300, line: promptLine('ls projects/ --featured') },
-];
-
-/* ── component ── */
-interface Props {
-  profile:  Profile | undefined;
-  projects: Project[];
+function statusLine(profile: Profile | undefined): TermLine {
+  return outputLine(`  ● open_to_work = ${profile?.open_to_work ? 'True' : 'False'}`);
 }
 
-export function TerminalWidget({ profile, projects }: Props): React.JSX.Element {
+/* boot sequence, typed automatically once the profile and projects have loaded */
+function bootLines(profile: Profile, featured: Project[]): Array<{ delay: number; line: TermLine }> {
+  const steps: Array<{ delay: number; line: TermLine }> = [
+    { delay: 300, line: promptLine('whoami') },
+    { delay: 900, line: outputLine(`  ${profile.full_name}`) },
+    { delay: 1050, line: outputLine(`  ${profile.headline}`) },
+    { delay: 1200, line: blankLine() },
+    { delay: 1400, line: promptLine('cat status.txt') },
+    { delay: 1900, line: statusLine(profile) },
+    { delay: 2100, line: blankLine() },
+    { delay: 2300, line: promptLine('ls projects/ --featured') },
+  ];
+  const listed = featured.length ? featured.map((p) => outputLine(`  drwxr-xr-x  ${p.slug}/`)) : [outputLine('  (no featured projects yet)')];
+  listed.forEach((line, i) => steps.push({ delay: 2800 + i * 120, line }));
+  return steps;
+}
+
+/* ── component ── */interface Props {
+  profile:  Profile | undefined;
+  projects: Project[];
+  /** True once the profile and projects requests have both finished. */
+  ready:    boolean;
+}
+
+export function TerminalWidget({ profile, projects, ready }: Props): React.JSX.Element {
   const [lines,   setLines]   = useState<TermLine[]>([]);
   const [input,   setInput]   = useState('');
   const [booting, setBooting] = useState(true);
@@ -100,48 +92,20 @@ export function TerminalWidget({ profile, projects }: Props): React.JSX.Element 
     if (el) el.scrollTop = el.scrollHeight;
   }, [lines]);
 
-  /* boot sequence */
+  /* boot sequence: waits for data, and starts from an empty screen each time so lines never repeat */
+  const featuredKey = projects.filter((p) => p.is_featured).map((p) => p.slug).join(',');
   useEffect(() => {
-    const timers: ReturnType<typeof setTimeout>[] = [];
-
-    BOOT.forEach(({ delay, line }) => {
-      timers.push(
-        setTimeout(() => setLines((prev) => [...prev, line]), delay),
-      );
-    });
-
-    /* after boot, add featured project names */
-    const featuredDelay = 2800;
-    const featured = projects.filter((p) => p.is_featured).slice(0, 4);
-    if (featured.length) {
-      featured.forEach((p, i) => {
-        timers.push(
-          setTimeout(
-            () => setLines((prev) => [...prev, outputLine(`  drwxr-xr-x  ${p.slug}/`)]),
-            featuredDelay + i * 120,
-          ),
-        );
-      });
-    } else {
-      timers.push(
-        setTimeout(
-          () => setLines((prev) => [...prev, outputLine('  (no featured projects yet)')]),
-          featuredDelay,
-        ),
-      );
-    }
-
-    const doneDelay = featuredDelay + featured.length * 120 + 300;
-    timers.push(
-      setTimeout(() => {
-        setLines((prev) => [...prev, blankLine()]);
-        setBooting(false);
-      }, doneDelay),
-    );
-
+    if (!ready || !profile) return undefined;
+    setLines([]);
+    setBooting(true);
+    const steps = bootLines(profile, projects.filter((p) => p.is_featured).slice(0, 4));
+    const timers = steps.map(({ delay, line }) => setTimeout(() => setLines((prev) => [...prev, line]), delay));
+    const done = (steps[steps.length - 1]?.delay ?? 0) + 300;
+    timers.push(setTimeout(() => { setLines((prev) => [...prev, blankLine()]); setBooting(false); }, done));
     return () => timers.forEach(clearTimeout);
+    // Restart only when the content that is typed out changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projects.length]);
+  }, [ready, profile?.full_name, profile?.headline, profile?.open_to_work, featuredKey]);
 
   /* run a command */
   const run = useCallback((raw: string) => {

@@ -2,14 +2,51 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { Achievement, ContactMessage, Project, SkillCategory } from '../../api/types';
-import { useStats } from '../../api/hooks';
+import { PageHeading, StateNote } from '../../components/admin/PageParts';
+
+const QUICK_ACTIONS: Array<[string, string]> = [
+  ['Add project', '/admin/projects'],
+  ['Add skill', '/admin/skills'],
+  ['Add achievement', '/admin/achievements'],
+  ['Sync GitHub and LeetCode', '/admin/integrations'],
+];
 
 export function AdminDashboard(): React.JSX.Element {
-  const stats = useStats();
   const projects = useQuery({ queryKey: ['admin', 'projects'], queryFn: () => api.get<Project[]>('/admin/projects') });
-  const skills = useQuery({ queryKey: ['admin', 'skills'], queryFn: () => api.get<SkillCategory[]>('/admin/skill-categories') });
+  const skills = useQuery({ queryKey: ['admin', 'skill-categories'], queryFn: () => api.get<SkillCategory[]>('/admin/skill-categories') });
   const achievements = useQuery({ queryKey: ['admin', 'achievements'], queryFn: () => api.get<Achievement[]>('/admin/achievements') });
   const messages = useQuery({ queryKey: ['admin', 'messages'], queryFn: () => api.get<ContactMessage[]>('/admin/messages') });
-  const counts = [projects.data?.length ?? 0, skills.data?.reduce((total, category) => total + category.skills.length, 0) ?? 0, achievements.data?.length ?? 0, messages.data?.filter((item) => !item.is_read).length ?? 0];
-  return <><div className="admin-page-heading"><div className="section-label">OVERVIEW</div><h1>Dashboard</h1></div><div className="admin-stat-grid">{['Projects', 'Skills', 'Achievements', 'Unread messages'].map((label, index) => <div className="glass-card admin-stat" key={label}><span>{label}</span><strong>{counts[index]}</strong></div>)}</div>{stats.data && <div className="glass-card admin-streaks"><span>Current streak: {stats.data.current_streak} days</span><span>Longest streak: {stats.data.longest_streak} days</span></div>}<div className="admin-quick-actions">{[['Add project', '/admin/projects'], ['Add skill', '/admin/skills'], ['Add achievement', '/admin/achievements'], ["Log today's activity", '/admin/activity']].map(([label, path]) => <Link to={path} className="button button-secondary" key={path}>{label}</Link>)}</div><section className="admin-list"><h2>Newest messages</h2>{messages.data?.slice(0, 5).map((message) => <article className="glass-card message-row" key={message.id}><strong>{message.name}</strong><span>{message.email}</span><p>{message.message}</p></article>)}</section></>;
+
+  const counts: Array<[string, number]> = [
+    ['Projects', projects.data?.length ?? 0],
+    ['Skills', skills.data?.reduce((total, category) => total + category.skills.length, 0) ?? 0],
+    ['Achievements', achievements.data?.length ?? 0],
+    ['Unread messages', messages.data?.filter((item) => !item.is_read).length ?? 0],
+  ];
+  const failed = [projects, skills, achievements, messages].some((query) => query.isError);
+
+  return (
+    <>
+      <PageHeading label="OVERVIEW" title="Dashboard" />
+      {failed && <StateNote kind="error">Some dashboard data could not be loaded.</StateNote>}
+      <div className="admin-stat-grid">
+        {counts.map(([label, value]) => (
+          <div className="glass-card admin-stat" key={label}><span>{label}</span><strong>{value}</strong></div>
+        ))}
+      </div>
+      <div className="glass-card admin-quick-actions">
+        {QUICK_ACTIONS.map(([label, path]) => <Link to={path} className="button button-secondary" key={path}>{label}</Link>)}
+      </div>
+      <section className="admin-list">
+        <h2>Newest messages</h2>
+        {messages.data?.length === 0 && <StateNote kind="empty">No messages yet.</StateNote>}
+        {messages.data?.slice(0, 5).map((message) => (
+          <article className="glass-card message-row" key={message.id}>
+            <strong>{message.name}</strong> <span>{message.email}</span>
+            <p>{message.message}</p>
+          </article>
+        ))}
+      </section>
+    </>
+  );
 }

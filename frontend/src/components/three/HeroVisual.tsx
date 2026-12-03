@@ -10,7 +10,9 @@ const Scene = lazy(() =>
 class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError(): { failed: boolean } { return { failed: true }; }
-  componentDidCatch(_error: Error, _info: ErrorInfo): void { this.setState({ failed: true }); }
+  componentDidCatch(error: Error, info: ErrorInfo): void {
+    console.error('Hero scene failed to render', error, info.componentStack);
+  }
   render(): ReactNode {
     return this.state.failed ? <HeroFallback /> : this.props.children;
   }

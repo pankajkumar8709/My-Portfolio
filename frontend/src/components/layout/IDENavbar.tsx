@@ -1,32 +1,29 @@
 import { Menu, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useProfile } from '../../api/hooks';
-
-interface Tab {
-  id:    string;
-  label: string;
-  ext:   string;
-}
-
-const TABS: Tab[] = [
-  { id: 'home',       label: 'home',       ext: '.py'  },
-  { id: 'highlights', label: 'dashboard',  ext: '.sh'  },
-  { id: 'about',      label: 'about',      ext: '.md'  },
-  { id: 'projects',   label: 'projects',   ext: '/'    },
-  { id: 'skills',     label: 'skills',     ext: '.txt' },
-  { id: 'education',  label: 'journey',    ext: '.log' },
-  { id: 'contact',    label: 'contact',    ext: '.py'  },
-];
+import { useVisibleSections } from '../../lib/sections';
+import { MediaModal } from '../ui/MediaModal';
 
 export function IDENavbar(): React.JSX.Element {
   const { data: profile } = useProfile();
+  const tabs = useVisibleSections();
+  const tabKey = tabs.map((tab) => tab.id).join(',');
   const [active, setActive] = useState('home');
   const [open,   setOpen]   = useState(false);
+  const [resumeOpen, setResumeOpen] = useState(false);
+
+  /** Plain clicks open the resume popup; modified clicks keep the normal link behaviour. */
+  const openResume = (event: React.MouseEvent): void => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    setOpen(false);
+    setResumeOpen(true);
+  };
 
   /* intersection-based active tab tracking */
   useEffect(() => {
-    const nodes = TABS
-      .map((t) => document.getElementById(t.id))
+    const nodes = tabKey.split(',')
+      .map((id) => document.getElementById(id))
       .filter((n): n is HTMLElement => n !== null);
 
     const observer = new IntersectionObserver(
@@ -40,7 +37,7 @@ export function IDENavbar(): React.JSX.Element {
 
     nodes.forEach((n) => observer.observe(n));
     return () => observer.disconnect();
-  }, []);
+  }, [tabKey]);
 
   /* close mobile nav on resize to desktop */
   useEffect(() => {
@@ -75,6 +72,7 @@ export function IDENavbar(): React.JSX.Element {
               href={profile.resume_path}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={openResume}
             >
               resume.pdf ↗
             </a>
@@ -92,7 +90,7 @@ export function IDENavbar(): React.JSX.Element {
 
       {/* ── tab strip (desktop) ── */}
       <nav className="ide-tabs" aria-label="Main navigation">
-        {TABS.map((tab) => (
+        {tabs.map((tab) => (
           <button
             key={tab.id}
             className={`ide-tab${active === tab.id ? ' active' : ''}`}
@@ -112,7 +110,7 @@ export function IDENavbar(): React.JSX.Element {
         aria-label="Mobile navigation"
         aria-hidden={!open}
       >
-        {TABS.map((tab) => (
+        {tabs.map((tab) => (
           <a
             key={tab.id}
             href={`#${tab.id}`}
@@ -129,12 +127,16 @@ export function IDENavbar(): React.JSX.Element {
             href={profile.resume_path}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={openResume}
             style={{ marginTop: '12px', color: 'var(--accent)', borderTop: '1px solid var(--border)', paddingTop: '16px' }}
           >
             resume.pdf ↗
           </a>
         )}
       </nav>
+      {profile?.resume_path && (
+        <MediaModal item={resumeOpen ? { src: profile.resume_path, title: 'resume.pdf' } : null} onClose={() => setResumeOpen(false)} />
+      )}
     </header>
   );
 }
