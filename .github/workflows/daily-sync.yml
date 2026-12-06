@@ -2,7 +2,7 @@
 # Supabase project active (free projects pause after a week without database activity).
 #
 # Repository > Settings > Secrets and variables > Actions > New repository secret:
-#   RENDER_API_URL  e.g. https://portfolio-api.onrender.com   (the Render URL, not the Vercel one)
+#   RENDER_API_URL  e.g. https://my-portfolio-api-l9gp.onrender.com   (the Render URL, not the Vercel one)
 #   CRON_SECRET     same value as CRON_SECRET on Render
 name: Daily activity sync
 
@@ -27,9 +27,31 @@ jobs:
             echo "::error::Set the RENDER_API_URL and CRON_SECRET repository secrets."
             exit 1
           fi
-          # A sleeping free instance takes about a minute to start, so allow retries.
-          curl --fail-with-body --silent --show-error \
-            --retry 5 --retry-delay 30 --retry-all-errors --max-time 600 \
-            -X POST "${RENDER_API_URL%/}/api/internal/sync" \
-            -H "x-cron-secret: $CRON_SECRET"
+          base="${RENDER_API_URL%/}"
+          case "$base" in
+            https://*) ;;
+            *) echo "::error::RENDER_API_URL must start with https:// (got a value without it)."; exit 1 ;;
+          esac
+
+          # 1. Wake the free instance (it sleeps after 15 idle minutes and takes about a minute to start).
+          #    /api/health needs no secret, so a failure here means the URL is wrong or Render is down.
+          if ! curl --silent --show-error --fail --retry 8 --retry-delay 15 --retry-all-errors \
+                 --max-time 120 "$base/api/health" > /dev/null; then
+            echo "::error::Cannot reach $base/api/health. RENDER_API_URL is probably wrong: use the Render service URL (https://<name>.onrender.com), not the Vercel one."
+            exit 1
+          fi
+
+          # 2. Run the sync. Retry only on server-side/network errors, never on 403/404, so a
+          #    wrong secret fails right away with a clear message.
+          status=$(curl --silent --show-error --output response.json --write-out '%{http_code}' \
+            --retry 3 --retry-delay 20 --max-time 600 \
+            -X POST "$base/api/internal/sync" -H "x-cron-secret: $CRON_SECRET" || true)
+          cat response.json 2>/dev/null || true
           echo
+          case "$status" in
+            200) ;;
+            403) echo "::error::403 Forbidden: the CRON_SECRET repository secret does not match CRON_SECRET on Render."; exit 1 ;;
+            404) echo "::error::404: CRON_SECRET is not set on Render, so the sync endpoint is disabled."; exit 1 ;;
+            429) echo "::error::429: rate limited. Wait an hour and re-run."; exit 1 ;;
+            *)   echo "::error::Sync failed with HTTP status ${status:-none}."; exit 1 ;;
+          esac
